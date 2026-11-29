@@ -27,10 +27,15 @@ class RelawanController extends Controller
         if ($user && $user->isRanting()) {
             // Ranting HANYA bisa melihat & mengontrol relawan rantingnya sendiri
             $query->where('ranting_id', $user->ranting_id);
+            $mwcs = Mwc::where('id', $user->ranting?->mwc_id ?? 0)->get();
             $rantings = Ranting::where('id', $user->ranting_id)->get();
+            $allRantings = $rantings;
         } elseif ($user && $user->isMwc()) {
             // MWC HANYA bisa melihat relawan di wilayah ranting binaan MWC-nya
             $query->whereHas('ranting', fn($q) => $q->where('mwc_id', $user->mwc_id));
+            $mwcs = Mwc::where('id', $user->mwc_id)->get();
+            $rantings = Ranting::where('mwc_id', $user->mwc_id)->orderBy('name')->get();
+            $allRantings = $rantings;
 
             if ($request->filled('ranting_id')) {
                 $requestedRantingId = (int) $request->input('ranting_id');
@@ -38,16 +43,25 @@ class RelawanController extends Controller
                     $query->where('ranting_id', $requestedRantingId);
                 }
             }
-            $rantings = Ranting::where('mwc_id', $user->mwc_id)->orderBy('name')->get();
         } else {
-            // PC Lazisnu / Guest: Melihat semua relawan se-Cabang
+            // PC Lazisnu / Super Admin: Melihat semua relawan se-Cabang
+            $mwcs = Mwc::orderBy('code')->get();
+            $allRantings = Ranting::orderBy('name')->get();
+            $rantings = $allRantings;
+
             if ($request->filled('mwc_id')) {
-                $query->whereHas('ranting', fn($q) => $q->where('mwc_id', (int) $request->input('mwc_id')));
+                $mwcId = (int) $request->input('mwc_id');
+                $query->byMwc($mwcId);
+                $rantings = Ranting::where('mwc_id', $mwcId)->orderBy('name')->get();
             }
+
             if ($request->filled('ranting_id')) {
-                $query->where('ranting_id', (int) $request->input('ranting_id'));
+                $rantingId = (int) $request->input('ranting_id');
+                // Validasi agar jika ada filter mwc_id, ranting_id harus milik MWC tersebut
+                if (!$request->filled('mwc_id') || Ranting::where('id', $rantingId)->where('mwc_id', (int) $request->input('mwc_id'))->exists()) {
+                    $query->where('ranting_id', $rantingId);
+                }
             }
-            $rantings = Ranting::orderBy('name')->get();
         }
 
         if ($request->filled('search')) {
@@ -60,7 +74,7 @@ class RelawanController extends Controller
 
         $relawans = $query->latest('id')->paginate(15)->withQueryString();
 
-        return view('relawans.index', compact('relawans', 'rantings'));
+        return view('relawans.index', compact('relawans', 'mwcs', 'rantings', 'allRantings'));
     }
 
     /**

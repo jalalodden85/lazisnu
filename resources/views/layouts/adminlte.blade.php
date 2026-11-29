@@ -83,6 +83,9 @@
         <!-- Right navbar links -->
         <ul class="navbar-nav ml-auto align-items-center">
             @auth
+                <!-- Notification Bell Dropdown (Google Chrome Alert) -->
+                @include('partials.navbar-notifications')
+
                 <!-- User Profile Dropdown Menu (Pojok Kanan Atas) -->
                 <li class="nav-item dropdown user-menu mr-2">
                     <a href="#" class="nav-link dropdown-toggle d-flex align-items-center py-1 px-2 text-white" data-toggle="dropdown" aria-expanded="false" style="border-radius: 50px; background: rgba(255, 255, 255, 0.15);">

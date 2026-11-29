@@ -108,44 +108,99 @@
 <div class="card card-default shadow-sm mb-4">
     <div class="card-header bg-light">
         <h3 class="card-title font-weight-bold">
-            <i class="fas fa-search mr-1 text-success"></i> Cari Data Relawan
+            <i class="fas fa-search mr-1 text-success"></i> Cari & Filter Data Relawan
         </h3>
     </div>
     <div class="card-body">
-        <form method="GET" action="{{ route('relawans.index') }}" class="row">
-            <div class="col-md-4 form-group">
-                <label>Pencarian:</label>
+        <form method="GET" action="{{ route('relawans.index') }}" class="row align-items-end" id="formFilterRelawan">
+            @php
+                $userIsRanting = Auth::user()?->isRanting();
+                $userIsMwc = Auth::user()?->isMwc();
+                $searchCol = $userIsRanting ? 'col-md-5' : 'col-lg-3 col-md-6';
+            @endphp
+
+            <div class="{{ $searchCol }} form-group mb-2">
+                <label class="font-weight-bold"><i class="fas fa-search mr-1 text-muted"></i> Kata Kunci:</label>
                 <input type="text" name="search" class="form-control" placeholder="Cari nama, NIK, area RT/RW, atau No. HP..." value="{{ request('search') }}">
             </div>
-            @if(isset($rantings) && $rantings->count() > 1)
-                <div class="col-md-3 form-group">
-                    <label>Filter Ranting:</label>
-                    <select name="ranting_id" class="form-control">
+
+            @if(Auth::user()?->isPc() || !Auth::user())
+                <!-- Filter MWC (Kecamatan) - Tampil sebelum Ranting -->
+                <div class="col-lg-3 col-md-6 form-group mb-2">
+                    <label class="font-weight-bold"><i class="fas fa-landmark mr-1 text-muted"></i> Filter MWC:</label>
+                    <select name="mwc_id" id="filter_mwc_id" class="form-control" onchange="handleMwcFilterChange(this)">
+                        <option value="">-- Semua MWC ({{ $mwcs->count() }}) --</option>
+                        @foreach($mwcs as $mwc)
+                            <option value="{{ $mwc->id }}" {{ request('mwc_id') == $mwc->id ? 'selected' : '' }}>
+                                {{ $mwc->code }} - {{ $mwc->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @elseif($userIsMwc)
+                <div class="col-lg-3 col-md-6 form-group mb-2">
+                    <label class="font-weight-bold"><i class="fas fa-landmark mr-1 text-muted"></i> MWC (Kecamatan):</label>
+                    <input type="text" class="form-control bg-light font-weight-bold" value="{{ Auth::user()->mwc?->name ?? 'MWC Anda' }}" readonly>
+                    <input type="hidden" name="mwc_id" value="{{ Auth::user()->mwc_id }}">
+                </div>
+            @endif
+
+            @if(!$userIsRanting)
+                <!-- Filter Ranting (Desa) - Menyesuaikan berdasarkan data MWC terpilih -->
+                <div class="col-lg-3 col-md-6 form-group mb-2">
+                    <label class="font-weight-bold"><i class="fas fa-map-marker-alt mr-1 text-muted"></i> Filter Ranting:</label>
+                    <select name="ranting_id" id="filter_ranting_id" class="form-control" onchange="this.form.submit()">
                         <option value="">-- Semua Ranting --</option>
                         @foreach($rantings as $ranting)
-                            <option value="{{ $ranting->id }}" {{ request('ranting_id') == $ranting->id ? 'selected' : '' }}>
+                            <option value="{{ $ranting->id }}" data-mwc-id="{{ $ranting->mwc_id }}" {{ request('ranting_id') == $ranting->id ? 'selected' : '' }}>
                                 [{{ $ranting->code }}] {{ $ranting->name }}
                             </option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3 form-group">
-            @else
-                <div class="col-md-5 form-group">
             @endif
-                <label>Status Relawan:</label>
-                <select name="status" class="form-control">
+
+            <div class="{{ $userIsRanting ? 'col-md-4' : 'col-lg-2 col-md-6' }} form-group mb-2">
+                <label class="font-weight-bold"><i class="fas fa-toggle-on mr-1 text-muted"></i> Status:</label>
+                <select name="status" class="form-control" onchange="this.form.submit()">
                     <option value="">-- Semua Status --</option>
                     <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Aktif</option>
                     <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Nonaktif</option>
                 </select>
             </div>
-            <div class="col-md-2 form-group d-flex align-items-end">
-                <button type="submit" class="btn btn-success btn-block">
-                    <i class="fas fa-filter mr-1"></i> Filter
+
+            <div class="{{ $userIsRanting ? 'col-md-3' : 'col-lg-1 col-md-12' }} form-group mb-2 d-flex">
+                <button type="submit" class="btn btn-success flex-grow-1 mr-1" title="Terapkan Filter">
+                    <i class="fas fa-filter"></i>
                 </button>
+                @if(request()->anyFilled(['search', 'mwc_id', 'ranting_id', 'status']))
+                    <a href="{{ route('relawans.index') }}" class="btn btn-outline-secondary" title="Reset Semua Filter">
+                        <i class="fas fa-undo"></i>
+                    </a>
+                @endif
             </div>
         </form>
+
+        @if(request()->anyFilled(['search', 'mwc_id', 'ranting_id', 'status']))
+            <div class="mt-2 pt-2 border-top d-flex align-items-center flex-wrap small">
+                <span class="text-muted mr-2 font-weight-bold"><i class="fas fa-info-circle mr-1"></i> Filter Aktif:</span>
+                @if(request('search'))
+                    <span class="badge badge-info mr-1 mb-1 p-1 px-2">Cari: "{{ request('search') }}"</span>
+                @endif
+                @if(request('mwc_id') && $mwcs->where('id', request('mwc_id'))->first())
+                    <span class="badge badge-primary mr-1 mb-1 p-1 px-2">MWC: {{ $mwcs->where('id', request('mwc_id'))->first()->name }}</span>
+                @endif
+                @if(request('ranting_id') && $rantings->where('id', request('ranting_id'))->first())
+                    <span class="badge badge-success mr-1 mb-1 p-1 px-2">Ranting: {{ $rantings->where('id', request('ranting_id'))->first()->name }}</span>
+                @endif
+                @if(request('status'))
+                    <span class="badge badge-secondary mr-1 mb-1 p-1 px-2">Status: {{ request('status') == 'active' ? 'Aktif' : 'Nonaktif' }}</span>
+                @endif
+                <a href="{{ route('relawans.index') }}" class="text-danger ml-2 font-weight-bold">
+                    <i class="fas fa-times-circle mr-1"></i> Hapus Filter
+                </a>
+            </div>
+        @endif
     </div>
 </div>
 
@@ -232,6 +287,16 @@
 
 @push('scripts')
 <script>
+// Fungsi global saat pilihan MWC diubah
+function handleMwcFilterChange(selectElem) {
+    const rantingSelect = document.getElementById('filter_ranting_id');
+    if (rantingSelect) {
+        // Reset pilihan ranting agar tidak membawa ranting dari MWC sebelumnya
+        rantingSelect.value = '';
+    }
+    selectElem.form.submit();
+}
+
 document.addEventListener("DOMContentLoaded", function () {
     const importInput = document.getElementById('importFile');
     if (importInput) {
@@ -239,6 +304,31 @@ document.addEventListener("DOMContentLoaded", function () {
             let fileName = e.target.files[0] ? e.target.files[0].name : "Pilih file Excel atau CSV...";
             let label = e.target.nextElementSibling;
             label.innerText = fileName;
+        });
+    }
+
+    // Mapping seluruh data Ranting untuk responsivitas cascading di antarmuka
+    const allRantingsData = @json($allRantings ?? []);
+    const mwcSelect = document.getElementById('filter_mwc_id');
+    const rantingSelect = document.getElementById('filter_ranting_id');
+
+    if (mwcSelect && rantingSelect && allRantingsData.length > 0) {
+        mwcSelect.addEventListener('change', function () {
+            const selectedMwcId = this.value;
+            rantingSelect.value = '';
+            rantingSelect.innerHTML = '<option value="">-- Semua Ranting --</option>';
+
+            const filteredRantings = selectedMwcId 
+                ? allRantingsData.filter(r => String(r.mwc_id) === String(selectedMwcId))
+                : allRantingsData;
+
+            filteredRantings.forEach(function(r) {
+                const opt = document.createElement('option');
+                opt.value = r.id;
+                opt.textContent = `[${r.code}] ${r.name}`;
+                opt.setAttribute('data-mwc-id', r.mwc_id);
+                rantingSelect.appendChild(opt);
+            });
         });
     }
 });

@@ -6,11 +6,15 @@ use App\Models\KoinTransaction;
 use App\Models\Mwc;
 use App\Models\Ranting;
 use App\Models\Relawan;
+use App\Models\User;
+use App\Notifications\NewKoinSetoranNotification;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -247,6 +251,16 @@ class TransactionController extends Controller
             'proof_image'        => $proofPath,
             'status'             => KoinTransaction::STATUS_CONFIRMED,
         ]);
+
+        // Kirim notifikasi real-time ke Admin & Pimpinan PC (Ketua, Sekretaris, Bendahara)
+        try {
+            $recipients = User::getLeadershipNotificationRecipients('koin_setoran');
+            if ($recipients->isNotEmpty()) {
+                Notification::send($recipients, new NewKoinSetoranNotification($transaction));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mendistribusikan notifikasi setoran koin: ' . $e->getMessage());
+        }
 
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
