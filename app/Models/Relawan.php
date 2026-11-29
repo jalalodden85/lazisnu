@@ -100,6 +100,11 @@ class Relawan extends Model
         return $query->where('status', self::STATUS_ACTIVE);
     }
 
+    public function scopeByMwc(Builder $query, ?int $mwcId): Builder
+    {
+        return $mwcId ? $query->whereHas('ranting', fn($q) => $q->where('mwc_id', $mwcId)) : $query;
+    }
+
     public function scopeByRanting(Builder $query, ?int $rantingId): Builder
     {
         return $rantingId ? $query->where('ranting_id', $rantingId) : $query;

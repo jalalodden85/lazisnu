@@ -15,9 +15,13 @@ use App\Models\Relawan;
 use App\Models\SiteSetting;
 use App\Models\Slider;
 use App\Models\Mustahiq;
+use App\Models\User;
+use App\Notifications\NewOnlineDonationNotification;
+use App\Services\QrisService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -332,6 +336,29 @@ class FrontendController extends Controller
             'prayer_message'  => $validated['prayer_message'] ?? null,
         ]);
 
+        // Generate Dynamic QRIS Payload (Nominal langsung terkunci pada QRIS BRI/BSI)
+        if (in_array($method, ['qris', 'qris_bri', 'qris_bni', 'qris_bsi'], true)) {
+            try {
+                $qrisData = app(QrisService::class)->generateForDonation($donation);
+                $donation->update([
+                    'qris_url'                => $qrisData['qr_image_url'],
+                    'payment_gateway_payload' => json_encode(['dynamic_qris_payload' => $qrisData['payload']]),
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('Gagal membuat payload QRIS dinamis: ' . $e->getMessage());
+            }
+        }
+
+        // Kirim notifikasi real-time ke Admin & Pimpinan PC (Ketua, Sekretaris, Bendahara)
+        try {
+            $recipients = User::getLeadershipNotificationRecipients('online_donation');
+            if ($recipients->isNotEmpty()) {
+                Notification::send($recipients, new NewOnlineDonationNotification($donation));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mendistribusikan notifikasi donasi online: ' . $e->getMessage());
+        }
+
         return redirect()->route('donation.success', ['code' => $donation->donation_code])
             ->with('success', 'Niat donasi Anda telah tercatat. Silakan selesaikan pembayaran.');
     }
@@ -343,16 +370,34 @@ class FrontendController extends Controller
     {
         $donation = OnlineDonation::with('campaign')->where('donation_code', $code)->firstOrFail();
         $settings = SiteSetting::pluck('value', 'key')->toArray();
+        $dynamicQris = app(QrisService::class)->generateForDonation($donation);
 
-        return view('frontend.donation_success', compact('donation', 'settings'));
+        return view('frontend.donation_success', compact('donation', 'settings', 'dynamicQris'));
     }
 
     /**
-     * Download File Gambar QRIS Statis Bank BRI / BSI Sesuai Kategori
+     * Download File Gambar QRIS Dinamis (Nominal Terkunci) Bank BRI / BSI Sesuai Kategori
      */
     public function downloadQris($code)
     {
         $donation = OnlineDonation::where('donation_code', $code)->first();
+
+        if ($donation) {
+            try {
+                $qrisData = app(QrisService::class)->generateForDonation($donation);
+                $qrResponse = Http::timeout(10)->get($qrisData['qr_image_url']);
+                if ($qrResponse->successful()) {
+                    $filename = "QRIS_LAZISNU_{$qrisData['bank']}_{$donation->donation_code}_RP_{$qrisData['amount']}.png";
+                    return response($qrResponse->body(), 200, [
+                        'Content-Type'        => 'image/png',
+                        'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Gagal mengunduh gambar QRIS dinamis, menggunakan fallback statis: ' . $e->getMessage());
+            }
+        }
+
         $isZakat = $donation && ($donation->payment_method === 'qris_bsi' || preg_match('/zakat/i', $donation->kategori));
 
         if ($isZakat) {

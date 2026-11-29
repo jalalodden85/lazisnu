@@ -20,6 +20,7 @@ use App\Http\Controllers\MustahiqController;
 use App\Http\Controllers\KontribusiStrukturController;
 use App\Http\Controllers\BkuController;
 use App\Http\Controllers\BkuOperasionalController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Admin\ProgramCategoryController;
 use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\OnlineDonationAdminController;
@@ -70,6 +71,15 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+
+    // Pusat Notifikasi & Polling Real-time Google Chrome
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/unread-realtime', [NotificationController::class, 'unreadRealtime'])->name('unread-realtime');
+        Route::get('/{id}/open', [NotificationController::class, 'openNotification'])->name('open');
+        Route::post('/{id}/mark-as-read', [NotificationController::class, 'markAsRead'])->name('mark-as-read');
+        Route::post('/mark-all-read', [NotificationController::class, 'markAllRead'])->name('mark-all-read');
+        Route::post('/send-test', [NotificationController::class, 'sendTestNotification'])->name('send-test');
+    });
 
     // Master Data MWC (15 MWC)
     Route::resource('mwcs', MwcController::class);

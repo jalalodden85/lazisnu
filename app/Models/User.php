@@ -243,6 +243,43 @@ class User extends Authenticatable
         return $this->role?->name === Role::PC_ADMIN_ONLINE;
     }
 
+    /**
+     * Dapatkan daftar pengguna pimpinan & admin yang berhak menerima notifikasi sistem di Google Chrome:
+     * - Admin PC / Super Admin
+     * - Ketua PC LAZISNU
+     * - Sekretaris PC LAZISNU
+     * - Bendahara PC LAZISNU
+     * - Admin Bidang (Online / Koin)
+     *
+     * @param string|null $type 'online_donation' | 'koin_setoran' | null
+     * @return \Illuminate\Database\Eloquent\Collection<int, User>
+     */
+    public static function getLeadershipNotificationRecipients(?string $type = null): \Illuminate\Database\Eloquent\Collection
+    {
+        $roleNames = [
+            Role::PC_SUPERADMIN,
+            Role::PC,
+            Role::PC_KETUA,
+            Role::PC_SEKRETARIS,
+            Role::PC_BENDAHARA,
+            'admin_pc',
+            'superadmin',
+        ];
+
+        if ($type === 'online_donation') {
+            $roleNames[] = Role::PC_ADMIN_ONLINE;
+        } elseif ($type === 'koin_setoran') {
+            $roleNames[] = Role::PC_ADMIN_KOIN;
+        } else {
+            $roleNames[] = Role::PC_ADMIN_ONLINE;
+            $roleNames[] = Role::PC_ADMIN_KOIN;
+        }
+
+        return static::whereHas('role', function ($q) use ($roleNames) {
+            $q->whereIn('name', array_unique($roleNames));
+        })->where('is_active', true)->get();
+    }
+
     public function isMwc(): bool
     {
         return in_array($this->role?->name, [Role::MWC, 'admin_mwc'], true);

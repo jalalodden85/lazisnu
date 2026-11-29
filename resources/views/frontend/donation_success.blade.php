@@ -93,41 +93,56 @@
                             </small>
                         </div>
 
-                        <!-- Card QRIS Statis Bank BRI / BSI Sesuai Kategori -->
+                        <!-- Card QRIS Dinamis Bank BRI / BSI (Nominal Otomatis Terisi) -->
                         @if(in_array($donation->payment_method, ['qris', 'qris_bri', 'qris_bni', 'qris_bsi']))
                             @php
                                 $isQrisBsi = $donation->payment_method === 'qris_bsi' || preg_match('/zakat/i', $donation->kategori ?? '');
+                                $qrisInfo = $dynamicQris ?? app(\App\Services\QrisService::class)->generateForDonation($donation);
                             @endphp
                             <div class="card bg-white border {{ $isQrisBsi ? 'border-primary-subtle' : 'border-success-subtle' }} shadow-sm rounded-4 p-4 text-center mb-4">
                                 <!-- Badge Header -->
                                 <div class="mb-3">
                                     <span class="badge {{ $isQrisBsi ? 'bg-primary' : 'bg-success' }} text-white px-3 py-1 rounded-pill fw-bold">
-                                        <i class="fa-solid fa-qrcode me-1"></i> {{ $isQrisBsi ? 'QRIS Resmi Bank BSI (Khusus Zakat Mal & Profesi)' : 'QRIS Resmi Bank BRI (Semua E-Wallet & M-Banking)' }}
+                                        <i class="fa-solid fa-bolt me-1"></i> {{ $isQrisBsi ? 'QRIS Dinamis Bank BSI (Khusus Zakat)' : 'QRIS Dinamis Bank BRI (Nominal Otomatis)' }}
                                     </span>
                                 </div>
 
-                                <!-- Gambar QR Code Statis BRI / BSI -->
-                                <div class="p-2 d-inline-block bg-white rounded-3 shadow-sm border mb-2" style="max-width: 280px; margin: 0 auto;">
-                                    <img src="{{ asset($isQrisBsi ? 'qris_lazisnu_bsi.jpg' : 'qris_lazisnu_bri.jpg') }}" alt="QRIS {{ $isQrisBsi ? 'Bank BSI' : 'Bank BRI' }} LAZISNU Lamongan" class="img-fluid rounded" style="width: 100%; height: auto;">
+                                <!-- Bingkai Kartu QRIS Dinamis -->
+                                <div class="p-3 d-inline-block bg-white rounded-4 shadow-sm border mb-3" style="max-width: 310px; width: 100%; margin: 0 auto;">
+                                    <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+                                        <span class="fw-extrabold text-danger small" style="letter-spacing: 1px;">QRIS</span>
+                                        <span class="badge bg-light text-dark border small font-monospace">{{ $qrisInfo['bank'] }}</span>
+                                    </div>
+
+                                    <div class="small fw-bold text-dark mb-0">{{ $qrisInfo['merchant_name'] }}</div>
+                                    <div class="text-muted font-monospace mb-2" style="font-size: 0.72rem;">NMID: {{ $qrisInfo['nmid'] }}</div>
+
+                                    <!-- Container QR Code Dinamis (Di-render via JS + Fallback IMG) -->
+                                    <div id="dynamic-qris-box" class="d-flex justify-content-center align-items-center p-2 bg-white rounded border mb-2" style="min-height: 230px;">
+                                        <img id="qris-fallback-img" src="{{ $qrisInfo['qr_image_url'] }}" alt="QRIS Dinamis {{ $qrisInfo['bank'] }} LAZISNU Lamongan" class="img-fluid rounded" style="max-width: 220px; height: auto;">
+                                    </div>
+
+                                    <!-- Penanda Nominal Terkunci -->
+                                    <div class="bg-success-subtle text-success border border-success-subtle rounded-3 py-2 px-2 mt-2">
+                                        <div style="font-size: 0.7rem;" class="text-uppercase fw-bold">Nominal Otomatis Terkunci</div>
+                                        <div class="fs-5 fw-extrabold font-monospace">Rp {{ number_format($donation->total_amount, 0, ',', '.') }}</div>
+                                    </div>
                                 </div>
 
-                                <div class="small fw-bold text-dark font-monospace mb-1">
-                                    {{ $isQrisBsi ? 'LAZISNU LAMONGAN (BSI - KHUSUS ZAKAT)' : 'LAZISNU LAMONGAN (NMID: ID1026559758341)' }}
-                                </div>
                                 <p class="text-muted small mb-3">
-                                    Pindai menggunakan aplikasi <strong>Mobile Banking</strong> (BRImo, Livin' by Mandiri, BCA Mobile, BSI Mobile) atau <strong>E-Wallet</strong> (GoPay, OVO, DANA, ShopeePay, LinkAja).
+                                    Cukup pindai menggunakan <strong>Mobile Banking</strong> (BRImo, BCA Mobile, Livin', BSI Mobile) atau <strong>E-Wallet</strong> (GoPay, OVO, DANA, ShopeePay). <strong>Nominal otomatis muncul</strong> tanpa perlu mengetik manual.
                                 </p>
 
-                                <!-- Tombol Download QRIS Statis -->
-                                <div class="mb-2">
-                                    <a href="{{ route('donation.download-qris', $donation->donation_code) }}" class="btn {{ $isQrisBsi ? 'btn-outline-primary' : 'btn-outline-success' }} fw-bold px-4 py-2 rounded-pill shadow-sm" id="btnDownloadQris">
-                                        <i class="fa-solid fa-cloud-arrow-down me-1"></i> Unduh Gambar QRIS {{ $isQrisBsi ? 'BSI' : 'BRI' }}
+                                <!-- Tombol Download QRIS Dinamis -->
+                                <div class="d-flex justify-content-center gap-2 flex-wrap mb-1">
+                                    <a href="{{ route('donation.download-qris', $donation->donation_code) }}" onclick="return downloadDynamicQrisCard(event, this.href)" class="btn {{ $isQrisBsi ? 'btn-outline-primary' : 'btn-outline-success' }} fw-bold px-4 py-2 rounded-pill shadow-sm" id="btnDownloadQris">
+                                        <i class="fa-solid fa-cloud-arrow-down me-1"></i> Unduh Gambar QRIS ({{ $qrisInfo['bank'] }})
                                     </a>
                                 </div>
                             </div>
 
                             <!-- ========================================================= -->
-                            <!-- PANDUAN PEMBAYARAN QRIS STATIS                           -->
+                            <!-- PANDUAN PEMBAYARAN QRIS DINAMIS                          -->
                             <!-- ========================================================= -->
                             <div class="card bg-white border border-secondary-subtle shadow-sm rounded-4 p-4 text-start mb-4">
                                 <div class="d-flex align-items-center mb-3">
@@ -135,8 +150,8 @@
                                         <i class="fa-solid fa-list-ol"></i>
                                     </div>
                                     <div>
-                                        <h6 class="fw-bold mb-0 text-dark">Panduan Pembayaran QRIS</h6>
-                                        <small class="text-muted fw-semibold">Penyaluran Cepat &amp; Amanah</small>
+                                        <h6 class="fw-bold mb-0 text-dark">Panduan Pembayaran QRIS Dinamis</h6>
+                                        <small class="text-muted fw-semibold">Nominal Otomatis Terisi &amp; Amanah</small>
                                     </div>
                                 </div>
 
@@ -145,16 +160,16 @@
                                         Unduh gambar QRIS di atas atau langsung pindai barcode dari layar.
                                     </li>
                                     <li class="mb-2">
-                                        Buka aplikasi <strong>Mobile Banking</strong> atau <strong>E-Wallet</strong> yang Anda miliki, lalu buka menu <strong>"Scan / Bayar QR"</strong>.
+                                        Buka aplikasi <strong>Mobile Banking</strong> atau <strong>E-Wallet</strong> Anda, lalu pilih menu <strong>"Scan / Bayar QR"</strong>.
                                     </li>
                                     <li class="mb-2">
-                                        Pastikan nama merchant penerima tertera: <strong>LAZISNU LAMONGAN</strong>.
+                                        Pastikan nama merchant penerima tertera: <strong>{{ $qrisInfo['merchant_name'] }}</strong>.
                                     </li>
                                     <li class="mb-2">
-                                        Masukkan nominal transfer tepat sejumlah: <strong class="text-success font-monospace">Rp {{ number_format($donation->total_amount, 0, ',', '.') }}</strong> (sesuai total di atas).
+                                        Nominal sejumlah <strong class="text-success font-monospace">Rp {{ number_format($donation->total_amount, 0, ',', '.') }}</strong> akan <strong>muncul secara otomatis</strong> di layar HP Anda (tidak perlu mengetik manual), lalu selesaikan pembayaran.
                                     </li>
                                     <li class="mb-0">
-                                        Setelah transaksi berhasil, silakan klik tombol <strong>"Konfirmasi Donasi via WhatsApp"</strong> di bawah untuk mengirimkan bukti transfer kepada admin LAZISNU.
+                                        Setelah transaksi berhasil, silakan klik tombol <strong>"Konfirmasi Donasi via WhatsApp"</strong> di bawah untuk mengirimkan bukti pembayaran kepada admin LAZISNU.
                                     </li>
                                 </ol>
                             </div>
@@ -323,6 +338,9 @@
 @endsection
 
 @push('scripts')
+@if($donation->payment_status !== 'verified' && in_array($donation->payment_method, ['qris', 'qris_bri', 'qris_bni', 'qris_bsi']))
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+@endif
 <script>
     function copyToClipboard(text, btnId) {
         if (navigator.clipboard) {
@@ -360,6 +378,117 @@
             }, 2000);
         }
     }
+
+    @if($donation->payment_status !== 'verified' && in_array($donation->payment_method, ['qris', 'qris_bri', 'qris_bni', 'qris_bsi']))
+        @php
+            $qrisScriptInfo = $dynamicQris ?? app(\App\Services\QrisService::class)->generateForDonation($donation);
+        @endphp
+        const dynamicQrisPayload = @json($qrisScriptInfo['payload']);
+        const qrisMerchantName = @json($qrisScriptInfo['merchant_name']);
+        const qrisNmid = @json($qrisScriptInfo['nmid']);
+        const qrisBank = @json($qrisScriptInfo['bank']);
+        const qrisNominalText = "Rp {{ number_format($donation->total_amount, 0, ',', '.') }}";
+        const qrisDonationCode = "{{ $donation->donation_code }}";
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const box = document.getElementById('dynamic-qris-box');
+            const fallbackImg = document.getElementById('qris-fallback-img');
+
+            if (box && typeof QRCode !== 'undefined' && dynamicQrisPayload) {
+                if (fallbackImg) fallbackImg.style.display = 'none';
+                new QRCode(box, {
+                    text: dynamicQrisPayload,
+                    width: 220,
+                    height: 220,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+        });
+
+        function downloadDynamicQrisCard(event, fallbackUrl) {
+            const box = document.getElementById('dynamic-qris-box');
+            const qrCanvas = box ? box.querySelector('canvas') : null;
+            if (!qrCanvas) {
+                return true; // Lanjut ke route server download-qris jika canvas belum tersedia
+            }
+
+            event.preventDefault();
+
+            try {
+                const canvas = document.createElement('canvas');
+                const width = 420;
+                const height = 560;
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+
+                // Background putih
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, width, height);
+
+                // Border kartu
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(10, 10, width - 20, height - 20);
+
+                // Header hijau NU
+                ctx.fillStyle = qrisBank === 'BSI' ? '#0d6efd' : '#0a6b38';
+                ctx.fillRect(10, 10, width - 20, 74);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 22px Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('QRIS DINAMIS (' + qrisBank + ')', width / 2, 44);
+                ctx.font = '13px Arial, sans-serif';
+                ctx.fillText('NOMINAL OTOMATIS TERISI', width / 2, 68);
+
+                // Identitas Merchant
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 18px Arial, sans-serif';
+                ctx.fillText(qrisMerchantName, width / 2, 115);
+
+                ctx.fillStyle = '#64748b';
+                ctx.font = '13px monospace';
+                ctx.fillText('NMID: ' + qrisNmid, width / 2, 138);
+
+                // Gambar QR Code di tengah
+                const qrSize = 260;
+                const qrX = (width - qrSize) / 2;
+                const qrY = 158;
+                ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+
+                // Kotak Nominal
+                ctx.fillStyle = '#ecfdf5';
+                ctx.fillRect(40, 438, width - 80, 68);
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(40, 438, width - 80, 68);
+
+                ctx.fillStyle = '#065f46';
+                ctx.font = 'bold 12px Arial, sans-serif';
+                ctx.fillText('NOMINAL DONASI TERKUNCI:', width / 2, 460);
+
+                ctx.font = 'bold 24px monospace';
+                ctx.fillText(qrisNominalText, width / 2, 490);
+
+                // Footer kode transaksi
+                ctx.fillStyle = '#64748b';
+                ctx.font = '12px monospace';
+                ctx.fillText('Kode: ' + qrisDonationCode, width / 2, 530);
+
+                const link = document.createElement('a');
+                link.download = `QRIS_LAZISNU_${qrisBank}_${qrisDonationCode}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                return false;
+            } catch (e) {
+                window.location.href = fallbackUrl;
+                return false;
+            }
+        }
+    @endif
 
     @if($donation->payment_status !== 'verified')
     document.addEventListener('DOMContentLoaded', function () {

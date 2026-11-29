@@ -1267,7 +1267,7 @@
                                 <i class="fa-solid fa-hand-holding-heart me-1"></i> KHUSUS ZAKAT (8 ASNAF)
                             </span>
                             <span class="fw-bold text-success fs-5">
-                                <i class="fa-solid fa-building-columns me-1"></i> Bank BSI / BNI Syariah
+                                <i class="fa-solid fa-building-columns me-1"></i> Bank BSI
                             </span>
                         </div>
 
