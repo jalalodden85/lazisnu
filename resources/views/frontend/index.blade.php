@@ -932,6 +932,186 @@
 </section>
 
 <!-- =========================================================================
+     2B. RINCIAN SUMBER DATA ASAL GERAKAN KOIN NU LAMONGAN (PUBLIK READ-ONLY)
+========================================================================== -->
+<section class="py-5 bg-light border-bottom" id="rincian-koin-nu">
+    <div class="container">
+        <div class="text-center max-w-700 mx-auto mb-4">
+            <span class="badge text-bg-success bg-opacity-10 text-success fw-bold px-3 py-2 rounded-pill mb-2">
+                <i class="fa-solid fa-database me-1"></i> RINCIAN SUMBER DATA KOIN NU
+            </span>
+            <h3 class="fw-bold text-dark mb-1">Rincian Perolehan 15 MWC &amp; Riwayat Setoran Koin</h3>
+            <p class="text-muted small mb-0">
+                Data riil sumber perolehan Gerakan KOIN NU dari 15 Majelis Wakil Cabang (MWC) dan Ranting se-Kabupaten Lamongan (Mode Publik / Hanya Lihat).
+            </p>
+        </div>
+
+        <!-- 1. Grafik Performa Komparasi 15 Majelis Wakil Cabang (MWC) -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="card-header bg-white border-bottom py-3 px-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="fw-bold text-success mb-1">
+                            <i class="fa-solid fa-chart-column me-2"></i>Grafik Performa Komparasi 15 Majelis Wakil Cabang (MWC)
+                        </h5>
+                        <p class="text-muted small mb-0">
+                            Perbandingan perolehan setoran koin infaq antar 15 MWC untuk periode <strong>{{ \Carbon\Carbon::now()->translatedFormat('F Y') }}</strong>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <div class="position-relative mb-2" style="height: 340px;">
+                    <canvas id="publicMwcComparisonChart"></canvas>
+                </div>
+                <div class="d-flex justify-content-center gap-4 small mt-3">
+                    <span>
+                        <i class="fa-solid fa-square text-success me-1"></i> Infaq Bulan Ini (Rp)
+                    </span>
+                    <span>
+                        <i class="fa-solid fa-square text-info me-1"></i> Total Akumulasi (Rp)
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Rekapitulasi & Peringkat Perolehan 15 MWC -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="card-header bg-white border-bottom py-3 px-4">
+                <h5 class="fw-bold text-dark mb-0">
+                    <i class="fa-solid fa-list-ol me-2 text-warning"></i>Rekapitulasi &amp; Peringkat Perolehan 15 MWC
+                </h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">#</th>
+                                <th>Kode</th>
+                                <th>Nama MWC (Kecamatan)</th>
+                                <th class="text-center">Ranting</th>
+                                <th class="text-center">Relawan</th>
+                                <th class="text-end">Bulan Ini</th>
+                                <th class="text-end">Total Akumulasi</th>
+                                <th class="text-center pe-4" style="min-width: 120px;">Kontribusi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($mwcStats as $index => $item)
+                                @php
+                                    $monthlyVal = (float) ($item->monthly_funds ?? 0);
+                                    $allTimeVal = (float) ($item->alltime_funds ?? 0);
+                                    $percentage = ($totalDanaBulanIni > 0)
+                                        ? round(($monthlyVal / $totalDanaBulanIni) * 100, 1)
+                                        : 0;
+                                @endphp
+                                <tr>
+                                    <td class="ps-4 fw-bold">{{ $index + 1 }}</td>
+                                    <td><span class="badge bg-light text-dark border font-monospace">{{ $item->code }}</span></td>
+                                    <td class="fw-bold text-dark">{{ $item->name }}</td>
+                                    <td class="text-center"><span class="badge bg-info text-white">{{ $item->rantings_count ?? 0 }}</span></td>
+                                    <td class="text-center"><span class="badge bg-warning text-dark">{{ $item->relawans_count ?? 0 }}</span></td>
+                                    <td class="text-end fw-bold text-success font-monospace">
+                                        Rp {{ number_format($monthlyVal, 0, ',', '.') }}
+                                    </td>
+                                    <td class="text-end text-muted font-monospace">
+                                        Rp {{ number_format($allTimeVal, 0, ',', '.') }}
+                                    </td>
+                                    <td class="text-center pe-4">
+                                        <div class="progress mb-1" style="height: 6px;">
+                                            <div class="progress-bar bg-success" role="progressbar" style="width: {{ min(100, $percentage) }}%"></div>
+                                        </div>
+                                        <small class="fw-bold text-muted">{{ $percentage }}%</small>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" class="text-center py-4 text-muted">Belum ada data setoran koin pada periode ini.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Riwayat Transaksi Pengumpulan Koin Infaq (Read-Only / Tanpa Input & Tanpa Aksi) -->
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden" id="riwayat-koin-nu">
+            <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-table-list me-2 text-success"></i>Riwayat Transaksi Pengumpulan Koin Infaq
+                    </h5>
+                    <small class="text-muted">Catatan setoran resmi yang telah terkonfirmasi dari relawan di tingkat Ranting &amp; MWC</small>
+                </div>
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold">
+                    Total: {{ number_format($koinTransactions->total(), 0, ',', '.') }} Setoran
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">No. Kuitansi</th>
+                                <th>Periode Pentong</th>
+                                <th>Tanggal</th>
+                                <th>Relawan Penyetor</th>
+                                <th>Area RT/RW</th>
+                                <th>Ranting (Desa)</th>
+                                <th>MWC (Kecamatan)</th>
+                                <th class="text-end pe-4">Nominal Setoran</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($koinTransactions as $tx)
+                                <tr>
+                                    <td class="ps-4 fw-bold text-success font-monospace">{{ $tx->invoice_code }}</td>
+                                    <td>
+                                        @if($tx->penthong)
+                                            <span class="badge {{ $tx->penthong->isOpen() ? 'bg-success text-white' : 'bg-light text-dark border' }}" title="{{ $tx->penthong->nama_periode }}">
+                                                <i class="fa-solid fa-drum me-1"></i>{{ Str::limit($tx->penthong->nama_periode, 24) }}
+                                            </span>
+                                        @else
+                                            <span class="badge bg-secondary">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-nowrap">{{ \Carbon\Carbon::parse($tx->collection_date)->format('d/m/Y') }}</td>
+                                    <td class="fw-bold text-dark">{{ $tx->relawan->nama ?? '-' }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ $tx->relawan->area_tugas ?? '-' }}</span></td>
+                                    <td>{{ $tx->ranting->name ?? '-' }}</td>
+                                    <td class="text-muted">{{ $tx->mwc->name ?? '-' }}</td>
+                                    <td class="text-end pe-4 fw-bold text-success font-monospace">{{ $tx->formatted_amount }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" class="text-center py-4 text-muted">
+                                        Belum ada riwayat transaksi setoran koin infaq yang tercatat.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @if($koinTransactions->hasPages())
+                <div class="card-footer bg-white py-3 px-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <small class="text-muted">
+                            Menampilkan {{ $koinTransactions->firstItem() ?? 0 }} - {{ $koinTransactions->lastItem() ?? 0 }} dari {{ $koinTransactions->total() }} transaksi
+                        </small>
+                        <div>
+                            {{ $koinTransactions->links('pagination::bootstrap-5') }}
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
+    </div>
+</section>
+
+<!-- =========================================================================
      3. 5 PILAR PROGRAM NU CARE
 ========================================================================== -->
 <section class="py-5 mt-4" id="lima-pilar">
@@ -1685,5 +1865,88 @@
             });
         }
     });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    function initPublicMwcComparisonChart() {
+        const canvas = document.getElementById('publicMwcComparisonChart');
+        if (!canvas) return;
+
+        if (typeof Chart === 'undefined') {
+            setTimeout(initPublicMwcComparisonChart, 150);
+            return;
+        }
+
+        const ctx = canvas.getContext('2d');
+        const labels = {!! json_encode($mwcChartLabels ?? []) !!};
+        const monthlyData = {!! json_encode($mwcChartMonthly ?? []) !!};
+        const alltimeData = {!! json_encode($mwcChartAllTime ?? []) !!};
+
+        if (window.publicMwcComparisonChartInstance) {
+            window.publicMwcComparisonChartInstance.destroy();
+        }
+
+        window.publicMwcComparisonChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Bulan Berjalan (Rp)',
+                        backgroundColor: 'rgba(10, 107, 56, 0.85)',
+                        borderColor: 'rgba(10, 107, 56, 1)',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        data: monthlyData,
+                    },
+                    {
+                        label: 'Akumulasi Keseluruhan (Rp)',
+                        backgroundColor: 'rgba(23, 162, 184, 0.7)',
+                        borderColor: 'rgba(23, 162, 184, 1)',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        data: alltimeData,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(val) {
+                                return 'Rp ' + Number(val).toLocaleString('id-ID');
+                            }
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            maxRotation: 45,
+                            minRotation: 25
+                        }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                let val = context.raw || 0;
+                                return label + ': Rp ' + Number(val).toLocaleString('id-ID');
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener("DOMContentLoaded", initPublicMwcComparisonChart);
+    } else {
+        initPublicMwcComparisonChart();
+    }
 </script>
 @endpush

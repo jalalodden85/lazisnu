@@ -18,6 +18,7 @@ use App\Models\Mustahiq;
 use App\Models\User;
 use App\Notifications\NewOnlineDonationNotification;
 use App\Services\QrisService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -112,6 +113,40 @@ class FrontendController extends Controller
         // 7. Pengaturan Situs & Rekening
         $settings = SiteSetting::pluck('value', 'key')->toArray();
 
+        // 8. Rincian Sumber Data Gerakan KOIN NU Lamongan (Komparasi 15 MWC & Riwayat Transaksi Read-Only)
+        $currentMonth = Carbon::now()->format('Y-m');
+        $totalDanaBulanIni = KoinTransaction::confirmed()
+            ->where('period', $currentMonth)
+            ->sum('amount');
+
+        $mwcStats = Mwc::withCount(['rantings', 'relawans'])
+            ->withSum(['transactions as monthly_funds' => function ($query) use ($currentMonth) {
+                $query->where('period', $currentMonth)->where('status', KoinTransaction::STATUS_CONFIRMED);
+            }], 'amount')
+            ->withSum(['transactions as alltime_funds' => function ($query) {
+                $query->where('status', KoinTransaction::STATUS_CONFIRMED);
+            }], 'amount')
+            ->orderByDesc('monthly_funds')
+            ->get();
+
+        $mwcChartLabels  = [];
+        $mwcChartMonthly = [];
+        $mwcChartAllTime = [];
+
+        foreach ($mwcStats as $mwc) {
+            $mwcChartLabels[]  = $mwc->name;
+            $mwcChartMonthly[] = (float) ($mwc->monthly_funds ?? 0);
+            $mwcChartAllTime[] = (float) ($mwc->alltime_funds ?? 0);
+        }
+
+        $koinTransactions = KoinTransaction::with(['relawan', 'ranting', 'mwc', 'penthong'])
+            ->where('status', KoinTransaction::STATUS_CONFIRMED)
+            ->latest('collection_date')
+            ->latest('id')
+            ->paginate(10, ['*'], 'koin_page')
+            ->withQueryString()
+            ->fragment('riwayat-koin-nu');
+
         return view('frontend.index', compact(
             'koinTotal',
             'totalDanaHimpunan',
@@ -133,7 +168,13 @@ class FrontendController extends Controller
             'latestArticles',
             'allArticles',
             'financialReports',
-            'settings'
+            'settings',
+            'totalDanaBulanIni',
+            'mwcStats',
+            'mwcChartLabels',
+            'mwcChartMonthly',
+            'mwcChartAllTime',
+            'koinTransactions'
         ));
     }
 
