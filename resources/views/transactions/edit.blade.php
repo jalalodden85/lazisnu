@@ -168,3 +168,36 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const amountInput = document.getElementById('amount');
+    if (amountInput) {
+        function formatRupiahDots(raw) {
+            const digits = String(raw || '').replace(/[^0-9]/g, '');
+            if (!digits) return '';
+            const cleanDigits = digits.replace(/^0+(?=\d)/, '');
+            return cleanDigits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        if (amountInput.value) {
+            amountInput.value = formatRupiahDots(amountInput.value);
+        }
+
+        amountInput.addEventListener('input', function () {
+            const cursorStart = this.selectionStart;
+            const oldLength = this.value.length;
+            const formatted = formatRupiahDots(this.value);
+            this.value = formatted;
+
+            const diff = formatted.length - oldLength;
+            const nextPos = Math.max(0, (cursorStart || 0) + diff);
+            try {
+                this.setSelectionRange(nextPos, nextPos);
+            } catch (e) {}
+        });
+    }
+});
+</script>
+@endpush
