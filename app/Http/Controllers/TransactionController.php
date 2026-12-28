@@ -172,7 +172,7 @@ class TransactionController extends Controller
         // 2. Validasi input formulir
         $validated = $request->validate([
             'relawan_id'      => ['required', 'exists:relawans,id'],
-            'amount'          => ['required', 'numeric', 'min:500'],
+            'amount'          => ['required', 'numeric', 'min:100'],
             'collection_date' => ['required', 'date', 'before_or_equal:today'],
             'notes'           => ['nullable', 'string', 'max:500'],
             'proof_image'     => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
@@ -181,7 +181,7 @@ class TransactionController extends Controller
             'relawan_id.exists'        => 'Data relawan yang dipilih tidak terdaftar di sistem.',
             'amount.required'          => 'Nominal setoran koin wajib diisi.',
             'amount.numeric'           => 'Nominal setoran harus berupa angka yang valid.',
-            'amount.min'               => 'Nominal setoran minimal Rp 500.',
+            'amount.min'               => 'Nominal setoran minimal Rp 100.',
             'collection_date.required' => 'Tanggal serah terima koin wajib diisi.',
             'collection_date.before_or_equal' => 'Tanggal setoran tidak boleh melewati tanggal hari ini.',
         ]);
@@ -362,14 +362,14 @@ class TransactionController extends Controller
         }
 
         $validated = $request->validate([
-            'amount'          => ['required', 'numeric', 'min:500'],
+            'amount'          => ['required', 'numeric', 'min:100'],
             'collection_date' => ['required', 'date', 'before_or_equal:today'],
             'notes'           => ['nullable', 'string', 'max:500'],
             'proof_image'     => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
         ], [
             'amount.required'          => 'Nominal setoran koin wajib diisi.',
             'amount.numeric'           => 'Nominal setoran harus berupa angka yang valid.',
-            'amount.min'               => 'Nominal setoran minimal Rp 500.',
+            'amount.min'               => 'Nominal setoran minimal Rp 100.',
             'collection_date.required' => 'Tanggal serah terima koin wajib diisi.',
             'collection_date.before_or_equal' => 'Tanggal setoran tidak boleh melewati tanggal hari ini.',
         ]);

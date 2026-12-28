@@ -140,14 +140,14 @@
                                 <div class="input-group-prepend">
                                     <span class="input-group-text font-weight-bold text-success">Rp</span>
                                 </div>
-                                <input type="number" 
-                                       step="500" 
-                                       min="500" 
+                                <input type="text" 
+                                       inputmode="numeric"
+                                       autocomplete="off"
                                        name="amount" 
                                        id="amount" 
                                        class="form-control form-control-lg font-weight-bold @error('amount') is-invalid @enderror" 
-                                       placeholder="Contoh: 1250000" 
-                                       value="{{ old('amount') }}" 
+                                       placeholder="Contoh: 45.800 atau 4.500.700" 
+                                       value="{{ old('amount') ? number_format((int) preg_replace('/[^0-9]/', '', (string) old('amount')), 0, ',', '.') : '' }}" 
                                        {{ $isInputDisabled ? 'disabled' : '' }}
                                        required>
                                 @error('amount')
@@ -155,7 +155,7 @@
                                 @enderror
                             </div>
                             <small class="form-text text-muted" id="amountFormattedPreview">
-                                Masukkan nominal total tanpa titik atau koma.
+                                Ketik angka saja, titik pemisah ribuan otomatis muncul (mendukung pecahan ratusan, misal 45.800).
                             </small>
                         </div>
 
@@ -290,14 +290,49 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const amountInput = document.getElementById('amount');
     const amountPreview = document.getElementById('amountFormattedPreview');
-    if (amountInput && amountPreview) {
+
+    function formatRupiahDots(raw) {
+        const digits = String(raw || '').replace(/[^0-9]/g, '');
+        if (!digits) return '';
+        // Hilangkan leading zero kecuali jika hanya "0"
+        const cleanDigits = digits.replace(/^0+(?=\d)/, '');
+        return cleanDigits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function updateAmountPreview(digitsOnly) {
+        if (!amountPreview) return;
+        const val = parseInt(digitsOnly, 10);
+        if (!isNaN(val) && val > 0) {
+            amountPreview.innerHTML = 'Terbaca: <strong class="text-success font-weight-bold">Rp ' + val.toLocaleString('id-ID') + '</strong>';
+        } else {
+            amountPreview.innerText = 'Ketik angka saja, titik pemisah ribuan otomatis muncul (mendukung pecahan ratusan, misal 45.800).';
+        }
+    }
+
+    if (amountInput) {
+        // Format nilai awal jika ada (misal dari old input)
+        if (amountInput.value) {
+            const initDigits = amountInput.value.replace(/[^0-9]/g, '');
+            amountInput.value = formatRupiahDots(initDigits);
+            updateAmountPreview(initDigits);
+        }
+
         amountInput.addEventListener('input', function() {
-            let val = parseInt(this.value, 10);
-            if (!isNaN(val) && val > 0) {
-                amountPreview.innerHTML = 'Terbaca: <strong class="text-success font-weight-bold">Rp ' + val.toLocaleString('id-ID') + '</strong>';
-            } else {
-                amountPreview.innerText = 'Masukkan nominal total tanpa titik atau koma.';
-            }
+            const cursorStart = this.selectionStart;
+            const oldLength = this.value.length;
+            const digits = this.value.replace(/[^0-9]/g, '');
+            const formatted = formatRupiahDots(digits);
+
+            this.value = formatted;
+            updateAmountPreview(digits);
+
+            // Pertahankan posisi kursor yang nyaman saat mengetik
+            const newLength = formatted.length;
+            const diff = newLength - oldLength;
+            const nextPos = Math.max(0, (cursorStart || 0) + diff);
+            try {
+                this.setSelectionRange(nextPos, nextPos);
+            } catch (e) {}
         });
     }
 
@@ -316,13 +351,20 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
+            const rawDigits = amountInput ? amountInput.value.replace(/[^0-9]/g, '') : '0';
+            const nominalVal = parseInt(rawDigits, 10) || 0;
+            if (nominalVal < 100) {
+                alert('Nominal setoran koin minimal Rp 100.');
+                if (amountInput) amountInput.focus();
+                return;
+            }
+
             const relawanSelect = document.getElementById('relawan_id');
             const selectedOpt = relawanSelect.options[relawanSelect.selectedIndex];
             const relawanNama = selectedOpt ? selectedOpt.getAttribute('data-nama') : '-';
             const relawanArea = selectedOpt ? selectedOpt.getAttribute('data-area') : '-';
             
             const tanggalInput = document.getElementById('collection_date').value;
-            const nominalVal = parseInt(amountInput.value, 10) || 0;
 
             document.getElementById('confRelawanNama').innerText = relawanNama;
             document.getElementById('confRelawanArea').innerText = relawanArea || '-';
